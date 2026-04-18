@@ -1,0 +1,264 @@
+════════════════════════════════════════════════════════════════════
+       EXPLICACIÓN DEL CÓDIGO — SIMULADOR DE NOTAS
+       Actividad POO con Java + Vaadin
+════════════════════════════════════════════════════════════════════
+
+Este documento explica en lenguaje sencillo qué hace cada archivo,
+por qué está escrito así y cómo se conectan entre sí las piezas.
+
+────────────────────────────────────────────────────────────────────
+1. ICalculo.java — LA INTERFAZ (El "contrato")
+────────────────────────────────────────────────────────────────────
+
+¿Qué es una interfaz en Java?
+  Es como un contrato. Dice "cualquier clase que quiera ser un
+  ICalculo DEBE tener estos métodos". No dice CÓMO hacerlo,
+  solo QUÉ debe existir.
+
+Métodos del contrato:
+  - nombre()     → retorna el nombre del corte (ej: "Parcial")
+  - categoria()  → retorna la categoría (ej: "Evaluación escrita")
+  - calcular()   → recibe una nota y retorna el resultado ponderado
+  - etiqueta()   → texto para mostrar en pantalla
+
+Algo importante: etiqueta() tiene la palabra "default".
+  Eso significa que la interfaz ya trae una implementación básica.
+  Las subclases pueden usarla tal cual O sobreescribirla.
+  En este proyecto, todas la sobreescriben para dar más detalle.
+
+¿Por qué usar interfaz?
+  Porque la Vista (SimuladorView) necesita trabajar con CUALQUIER
+  tipo de cálculo sin importar si es parcial, taller o proyecto.
+  Gracias a la interfaz, todos "hablan el mismo idioma".
+
+────────────────────────────────────────────────────────────────────
+2. Calculo.java — LA CLASE ABSTRACTA (El "padre genérico")
+────────────────────────────────────────────────────────────────────
+
+¿Qué es una clase abstracta?
+  Es una clase que NO se puede instanciar directamente
+  (no puedes hacer: new Calculo()). Sirve como "molde base"
+  para las subclases.
+
+¿Qué tiene esta clase?
+
+  ATRIBUTOS PRIVADOS:
+    - nombre    → el nombre del corte
+    - porcentaje → cuánto vale ese corte (ej: 0.30 = 30%)
+  
+  Son privados para protegerlos. Nadie puede cambiarlos
+  directamente desde afuera.
+
+  GETTERS Y SETTERS:
+    - getNombre(), getPorcentaje() → leer los valores
+    - setNombre(), setPorcentaje() → cambiarlos CON validación
+  
+  Los setters validan antes de guardar. Ejemplo:
+    Si alguien intenta poner un porcentaje de 2.0 (200%),
+    el setter lanza un error (IllegalArgumentException).
+
+  CONSTRUCTOR CON VALIDACIÓN:
+    Cuando se crea un objeto Calculo (o sus subclases),
+    se valida inmediatamente que el nombre no esté vacío
+    y que el porcentaje sea un número válido.
+
+  MÉTODOS PROTEGIDOS REUTILIZABLES:
+    - aplicarPorcentaje(nota) → multiplica nota × porcentaje
+      Ejemplo: 4.0 × 0.30 = 1.20
+    - formatearResultado(resultado) → da formato de texto
+      Ejemplo: "1.20 / 30%"
+  
+  Son "protected" para que solo las subclases puedan usarlos.
+
+¿Por qué NO implementa ICalculo?
+  Porque la clase abstracta representa el comportamiento GENÉRICO.
+  Las subclases son las que tienen la lógica ESPECÍFICA de cada
+  corte. Ellas sí implementan la interfaz.
+
+────────────────────────────────────────────────────────────────────
+3. CalculoParcial.java — SUBCLASE del Parcial
+────────────────────────────────────────────────────────────────────
+
+Hereda de: Calculo
+Implementa: ICalculo
+
+Atributo propio:
+  - bonificacion (double) → puntos extra que el estudiante ganó
+
+¿Cómo calcula?
+  resultado = (nota × 0.30) + bonificacion
+  
+  Pero hay un tope: el resultado no puede superar 1.50
+  (que es el máximo posible: 5.0 × 30% = 1.50)
+  
+  Ejemplo con bonificación:
+    nota = 4.0, bonificacion = 0.20
+    resultado = (4.0 × 0.30) + 0.20 = 1.20 + 0.20 = 1.40 ✓
+  
+  Ejemplo que supera el tope:
+    nota = 5.0, bonificacion = 0.20
+    resultado = (5.0 × 0.30) + 0.20 = 1.50 + 0.20 = 1.70
+    → pero tope = 1.50, entonces resultado = 1.50 ✓
+
+────────────────────────────────────────────────────────────────────
+4. CalculoTaller.java — SUBCLASE de Talleres
+────────────────────────────────────────────────────────────────────
+
+Hereda de: Calculo
+Implementa: ICalculo
+
+Atributo propio:
+  - cantidadTalleres (int) → cuántos talleres entregó el estudiante
+
+¿Cómo calcula?
+  resultado = promedio_talleres × 0.30
+  
+  Si entregó MENOS de 3 talleres → se le resta 0.10 de penalización.
+  El resultado nunca puede quedar negativo (se usa Math.max con 0).
+  
+  Ejemplo SIN penalización (3 talleres):
+    promedio = 4.0
+    resultado = 4.0 × 0.30 = 1.20 ✓
+  
+  Ejemplo CON penalización (2 talleres):
+    promedio = 4.0
+    resultado = (4.0 × 0.30) - 0.10 = 1.20 - 0.10 = 1.10 ✓
+
+────────────────────────────────────────────────────────────────────
+5. CalculoProyecto.java — SUBCLASE del Proyecto Final
+────────────────────────────────────────────────────────────────────
+
+Hereda de: Calculo
+Implementa: ICalculo
+
+Atributo propio:
+  - entregaATiempo (boolean) → ¿entregó a tiempo o no?
+
+¿Cómo calcula?
+  resultado = nota × 0.40
+  
+  Si NO entregó a tiempo → se aplica penalización del 10%:
+    resultado = resultado - (resultado × 0.10)
+    Es decir, se queda con el 90% del resultado.
+  
+  Ejemplo SIN penalización (a tiempo):
+    nota = 4.0
+    resultado = 4.0 × 0.40 = 1.60 ✓
+  
+  Ejemplo CON penalización (tarde):
+    nota = 4.0
+    resultado = 1.60 - (1.60 × 0.10) = 1.60 - 0.16 = 1.44 ✓
+
+────────────────────────────────────────────────────────────────────
+6. CalculosPredefinidos.java — EL CATÁLOGO
+────────────────────────────────────────────────────────────────────
+
+¿Qué hace?
+  Es una clase que solo tiene un método estático: obtener().
+  Retorna una lista con TODOS los cálculos disponibles en el sistema.
+
+¿Por qué List.of()?
+  Porque crea una lista INMUTABLE. Nadie puede agregar ni quitar
+  cálculos en tiempo de ejecución. Los datos están protegidos.
+
+¿Por qué el tipo es List<ICalculo> y no List<CalculoParcial>?
+  ¡Aquí entra el POLIMORFISMO!
+  
+  Al usar el tipo de la interfaz, podemos meter Parciales, Talleres
+  Y Proyectos en la MISMA lista. La UI no necesita saber qué tipo
+  exacto es cada objeto; solo necesita llamar a calcular() y ya.
+  
+  Esto es exactamente lo que la rúbrica pide como "polimorfismo real".
+
+────────────────────────────────────────────────────────────────────
+7. SimuladorView.java — LA VISTA VAADIN
+────────────────────────────────────────────────────────────────────
+
+¿Qué es Vaadin?
+  Es un framework para hacer interfaces web con Java puro,
+  sin necesidad de escribir HTML o JavaScript directamente.
+
+¿Qué componentes usa esta vista?
+
+  H2 titulo
+    → El título grande que aparece arriba: "🎓 Simulador de Notas"
+
+  ComboBox<ICalculo> comboBox
+    → El menú desplegable. Trabaja contra la interfaz ICalculo.
+    → setItemLabelGenerator() le dice cómo mostrar cada opción.
+
+  Span etiquetaHelper
+    → Texto que cambia dinámicamente cuando el usuario elige un corte.
+    → Se actualiza en el listener del ComboBox.
+
+  NumberField campoNota
+    → Campo para ingresar la nota. Tiene mínimo 0, máximo 5.
+
+  Button btnCalcular
+    → Al hacer clic, ejecuta las validaciones y el cálculo.
+
+  Paragraph resultado
+    → Muestra el resultado final en pantalla.
+
+¿Cómo funciona el flujo?
+
+  1. El usuario abre la página /notas
+  2. Ve un ComboBox con todas las opciones (de CalculosPredefinidos)
+  3. Al elegir una opción → la etiqueta cambia automáticamente
+  4. El usuario escribe su nota en el NumberField
+  5. Presiona "Calcular"
+  6. El botón valida:
+       - ¿Hay algo seleccionado? Si no → error
+       - ¿La nota está entre 0 y 5? Si no → error
+  7. Si todo está bien → llama a seleccionado.calcular(nota)
+     Este llamado es POLIMÓRFICO: Java automáticamente ejecuta
+     el método calcular() de la subclase correcta.
+  8. El resultado se muestra en pantalla.
+
+VALIDACIONES implementadas:
+  - Si no se seleccionó un corte → Notification de advertencia
+  - Si la nota está fuera de rango → Notification de advertencia
+  - Los constructores de las subclases lanzan IllegalArgumentException
+    si los parámetros son inválidos (ej: bonificación negativa)
+
+────────────────────────────────────────────────────────────────────
+8. CONCEPTOS POO APLICADOS — RESUMEN RÁPIDO
+────────────────────────────────────────────────────────────────────
+
+ENCAPSULACIÓN:
+  Los atributos de Calculo son privados.
+  Solo se acceden por getters/setters con validación.
+  Esto protege la integridad de los datos.
+
+HERENCIA:
+  CalculoParcial, CalculoTaller y CalculoProyecto heredan de Calculo.
+  Reutilizan aplicarPorcentaje() sin repetir código.
+
+POLIMORFISMO:
+  La lista List<ICalculo> contiene objetos de distintas clases.
+  Al llamar calcular() sobre cada objeto, Java ejecuta el método
+  de la clase real (no de la interfaz). Esto es polimorfismo.
+
+ABSTRACCIÓN:
+  La clase Calculo y la interfaz ICalculo ocultan la complejidad.
+  La Vista solo llama a calcular() sin preocuparse por la lógica
+  interna de cada tipo de corte.
+
+────────────────────────────────────────────────────────────────────
+9. TABLA DE PESOS Y CÁLCULOS
+────────────────────────────────────────────────────────────────────
+
+  Corte       │ Peso │ Máximo │ Regla especial
+  ────────────┼──────┼────────┼──────────────────────────────────
+  Parcial     │  30% │  1.50  │ Bonificación opcional (+ pts)
+  Taller      │  30% │  1.50  │ Penalización si < 3 talleres
+  Proyecto    │  40% │  2.00  │ -10% si entrega tardía
+  ────────────┴──────┴────────┴──────────────────────────────────
+  TOTAL       │ 100% │  5.00  │
+
+  Nota mínima para aprobar: 3.00 sobre 5.00
+
+════════════════════════════════════════════════════════════════════
+  Documento generado para el grupo.
+  Proyecto: Simulador de Notas — POO con Java 21 + Vaadin + Maven
+════════════════════════════════════════════════════════════════════
